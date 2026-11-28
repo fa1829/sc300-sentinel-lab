@@ -1,6 +1,6 @@
 # 06. Learning roadmap
 
-Target roles: IAM administrator, Microsoft 365 / IT administrator, moving towards security operations.
+From reading job postings: identity and access, Microsoft 365 / systems administration, and security operations roles ask for an overlapping core of skills. This roadmap follows that overlap.
 
 Checked 2026-11-18. Microsoft changes certifications and trial terms often, so confirm on Microsoft Learn before booking an exam or starting a trial.
 

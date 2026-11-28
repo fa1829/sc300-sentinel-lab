@@ -36,6 +36,13 @@ Relevance to SC-300: monitoring and reporting on identity (sign-in and audit log
 
 Relevance to SC-300: the difference between Entra roles and Azure RBAC, least-privilege role choice, sign-in log analysis.
 
+### 2026-11-20 to 2026-11-24
+
+- Published the Power BI report; scheduled refresh failed until I added OAuth2 credentials on the semantic model.
+- Found a DAX filter-context bug (every pie slice showed the same number) and fixed it with KEEPFILTERS.
+- Found that my privileged-role rule had raised about 20 duplicate incidents. Lookback longer than run interval.
+- Planned the next phases: Conditional Access, PIM just-in-time, Defender for Cloud, network security.
+
 ### Template for new entries
 
 ```

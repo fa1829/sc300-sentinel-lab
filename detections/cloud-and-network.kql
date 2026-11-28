@@ -1,0 +1,32 @@
+// Defender for Cloud and network queries (docs 09 and 10). Status: not yet tested.
+// Needs the Defender for Cloud and Azure Activity connectors, plus
+// flow logs with traffic analytics and App Gateway diagnostics to the workspace.
+
+// 1. Defender for Cloud alerts arriving in Sentinel
+SecurityAlert
+| where TimeGenerated > ago(1d)
+| where ProductName in ("Azure Security Center", "Microsoft Defender for Cloud")
+| project TimeGenerated, AlertName, AlertSeverity, CompromisedEntity
+
+// 2. Just-in-time VM access requests
+AzureActivity
+| where OperationNameValue has "JITNETWORKACCESSPOLICIES/INITIATE"
+| project TimeGenerated, Caller, ResourceGroup, ActivityStatusValue
+
+// 3. NSG rule created or changed
+AzureActivity
+| where OperationNameValue =~ "MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE"
+| where ActivityStatusValue == "Success"
+| project TimeGenerated, Caller, ResourceGroup, _ResourceId
+
+// 4. Flow summary from traffic analytics
+NTANetAnalytics
+| where TimeGenerated > ago(1d) and SubType == "FlowLog"
+| summarize Flows = count() by FlowStatus, FlowType, DestPort
+| order by Flows desc
+
+// 5. WAF hits by rule (resource-specific diagnostic table)
+AGWFirewallLogs
+| where TimeGenerated > ago(1d)
+| summarize Hits = count() by RuleId, Message, Action
+| order by Hits desc

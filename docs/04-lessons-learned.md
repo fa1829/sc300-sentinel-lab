@@ -66,3 +66,39 @@ Check: a measure filtered to "not Success" must return 0 for the Success slice. 
 ## Publishing is not refreshing
 
 A report published from Power BI Desktop carries a snapshot of the data, but not the data-source sign-in. Scheduled refresh in the service stayed disabled ("at least one data source is missing credentials") until OAuth2 credentials were entered on the **semantic model's** settings page, not the workspace settings.
+
+## A rule that re-reads old data creates alert fatigue
+
+The privileged-role rule raised about 20 incidents for a single role assignment, because its lookback window was longer than its run interval. Matching the two and turning on alert grouping fixed it. This is the lab-sized version of the problem every SOC has: a correct rule that produces too much noise gets ignored. Details in [02-detections.md](02-detections.md).
+
+## Searching an audit record by position misses events
+
+Investigating incident #28, my query looked for test1 in `TargetResources[0]` and returned the role removal but not the assignment. In PIM assignment events the first target is the role. Searching `tostring(TargetResources) has "test1"` found both. Actor also came back blank for one removal event because it was performed by the MS-PIM service, not a user, so I added `InitiatedBy.app.displayName` as a fallback. Lesson: when a query returns *some* expected rows, check whether it's silently missing others.
+
+## Defender shows local time, my notes use UTC
+
+Advanced hunting displays timestamps in the browser's time zone (UTC-5 here). My docs and the raw logs use UTC. I now write UTC in every timeline and say so.
+
+## One IPv6 address is not one source
+
+My spray rule treats an IP address as the attacker. My own laptop showed three different IPv6 addresses in one day, all inside the same /64. A per-IP rule can be dodged by rotating addresses; grouping by prefix fixes that but catches more unrelated users behind carrier networks. Details in doc 02.
+
+## The time picker overrides nothing, and everything
+
+Advanced hunting applies its own time range (default "Last 24 hours") unless the query has its own time filter. A week-old spray returned all zeros until I added `where TimeGenerated > ago(30d)`. Now every investigation query states its own window.
+
+## A Sentinel playbook can't be tested from inside the Logic App
+
+Run draft and Run trigger start the workflow with an empty payload, so every incident field is blank and the first Sentinel action fails ("Incident Arm id missing"). Test from an incident with Run playbook.
+
+## A brand-new tenant can be missing Microsoft's own service principals
+
+Granting Sentinel playbook permissions failed with "service principal not found" for an application ID I'd never heard of. `az ad sp create --id <id>` provisioned it and showed what it was (UnifiedActions, used by the Defender portal to run actions). The error message had the answer; I just had to look the ID up instead of retrying the button.
+
+## One trip, four alerts: session "ping-pong"
+
+My impossible-travel test produced four rows for one trip, because two laptops in two countries kept refreshing the same account's tokens. Detecting every change of country turns one event into many alerts. Summarising per user fixed it, and the bouncing itself turned out to be the more interesting signal: two live sessions at once.
+
+## Fixed time bins have edges
+
+Both the spray rule and the first travel rule group events into fixed bins (30 minutes, 1 hour). Anything that straddles a boundary gets split and can fall under the threshold. Comparing each event with the previous one (`prev()`) avoids that for travel; for the spray rule I keep tests inside one bin and note the gap.

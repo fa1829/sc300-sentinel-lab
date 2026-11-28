@@ -1,0 +1,35 @@
+// Identity and Zero Trust queries (doc 08). Status: not yet tested.
+// Run one at a time in Sentinel > Logs.
+
+// 1. Break-glass account used. Should never fire outside a real emergency.
+SigninLogs
+| where UserPrincipalName startswith "bg-admin"
+| project TimeGenerated, UserPrincipalName, ResultType, IPAddress, AppDisplayName
+
+// 2. What each LAB- Conditional Access policy did (or would have done in report-only)
+SigninLogs
+| where TimeGenerated > ago(1d)
+| mv-expand CAP = ConditionalAccessPolicies
+| extend Policy = tostring(CAP.displayName), Result = tostring(CAP.result)
+| where Policy startswith "LAB-"
+| summarize SignIns = count() by Policy, Result
+
+// 3. Conditional Access policy created, changed or deleted
+AuditLogs
+| where OperationName in ("Add conditional access policy",
+                          "Update conditional access policy",
+                          "Delete conditional access policy")
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName),
+         Policy = tostring(TargetResources[0].displayName)
+| project TimeGenerated, OperationName, Actor, Policy
+
+// 4. PIM activations (check the exact operation names in your results)
+AuditLogs
+| where OperationName has "PIM activation"
+| extend Actor = tostring(InitiatedBy.user.userPrincipalName)
+| project TimeGenerated, OperationName, Actor, Result
+
+// 5. Legacy authentication attempts (should be blocked by LAB-02)
+SigninLogs
+| where ClientAppUsed in ("Exchange ActiveSync", "Other clients")
+| project TimeGenerated, UserPrincipalName, ClientAppUsed, ResultType, ConditionalAccessStatus

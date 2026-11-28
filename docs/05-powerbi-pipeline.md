@@ -2,7 +2,7 @@
 
 Goal: a sign-in monitoring dashboard in Power BI, fed directly from the Log Analytics workspace behind Microsoft Sentinel.
 
-Status: connection working, report published to the Power BI service (Fabric trial), daily scheduled refresh working. Incidents page still to do.
+Status: connection working, report published to the Power BI service (Fabric trial), refresh from the service working. Incidents page still to do.
 
 ## How it works
 

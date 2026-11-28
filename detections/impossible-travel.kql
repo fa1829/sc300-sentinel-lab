@@ -1,22 +1,47 @@
-// Impossible travel (simplified)
+// Impossible travel: successful sign-ins from two countries
 // Table:    SigninLogs
 // MITRE:    T1078 (Valid Accounts), tactic Initial Access
 // Severity: Medium
-// Status:   NOT TESTED. The lab has no successful sign-ins from two countries yet.
+// Status:   Deployed 2026-11-28. Query tested against a VPN test (see docs/02).
+// Schedule: run every 1 hour, look back 2 hours, alert grouping on (entities match, 24 h).
 //
-// The same account signs in successfully from more than one country
-// within a one-hour bin.
+// Compares each successful sign-in with the same user's previous one, so a
+// trip isn't missed when the two sign-ins fall either side of an hour
+// boundary (the first version used fixed 1-hour bins and had that gap).
+// Summarises per user so that two live sessions bouncing between countries
+// ("ping-pong") produce one alert, not one per bounce.
 //
-// Known gaps: compares country names, not distance and time; VPNs, mobile
-// carriers and cloud proxies trigger it for legitimate users. Entra ID
-// Protection does this properly; this version is a KQL exercise.
+// Known gaps: compares country names, not distance and speed; VPNs, mobile
+// carriers and cloud proxies are the classic false positives. Entra ID
+// Protection does this with learned behaviour; this rule is a KQL exercise
+// and a comparison point.
 
 SigninLogs
-| where ResultType == "0"                // successful sign-in
+| where TimeGenerated > ago(2h) and ResultType == "0"
 | extend Country = tostring(LocationDetails.countryOrRegion)
 | where isnotempty(Country)
-| summarize Countries   = dcount(Country),
-            CountryList = make_set(Country),
-            IPs         = make_set(IPAddress)
-    by UserPrincipalName, bin(TimeGenerated, 1h)
-| where Countries > 1
+| project TimeGenerated, UserPrincipalName, Country, IPAddress
+| order by UserPrincipalName asc, TimeGenerated asc
+| extend PrevUser = prev(UserPrincipalName), PrevCountry = prev(Country),
+         PrevTime = prev(TimeGenerated)
+| where UserPrincipalName == PrevUser and Country != PrevCountry
+| extend MinutesApart = datetime_diff('minute', TimeGenerated, PrevTime),
+         Hop = strcat(PrevCountry, "→", Country)
+| where MinutesApart <= 60
+| summarize FirstSeen = min(PrevTime), LastSeen = max(TimeGenerated),
+            CountryChanges = count(), Hops = make_set(Hop),
+            FastestMinutes = min(MinutesApart), IPAddress = take_any(IPAddress)
+    by UserPrincipalName
+
+
+// ---------------------------------------------------------------------------
+// Version 1 (replaced): fixed 1-hour bins. Misses trips that straddle an hour.
+//
+// SigninLogs
+// | where ResultType == "0"
+// | extend Country = tostring(LocationDetails.countryOrRegion)
+// | where isnotempty(Country)
+// | summarize Countries = dcount(Country), CountryList = make_set(Country),
+//             IPs = make_set(IPAddress)
+//     by UserPrincipalName, bin(TimeGenerated, 1h)
+// | where Countries > 1
